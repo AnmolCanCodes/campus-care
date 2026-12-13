@@ -1,140 +1,77 @@
-# College Complaint & Issue Management System
+# Campus Care
 
-A simple AI-powered web application that allows college students to submit complaints, generate professional complaint emails using AI, and send them to the concerned college authority.
+Campus Care is a FastAPI web application for college students to submit structured complaints and optionally post anonymous rants or confessions.
 
-The project is designed as a BCA Minor Project and focuses on solving a practical college communication problem while keeping the system simple and easy to use.
+It combines a local SQLAlchemy database, a Jinja2 frontend, and Hugging Face chat-completion models to turn a student's informal description into a reviewable formal complaint email.
 
-## Features
+## What the project does
 
-### 1. Student Information
+### Formal complaints
 
-Students provide basic information before submitting a formal complaint:
+1. A student enters their name, roll number, course, semester, email, category, subject, and issue description.
+2. The server validates the form.
+3. The Hugging Face API generates a professional subject, priority, and email body.
+4. The complaint and student details are stored in SQLite or PostgreSQL.
+5. A result page shows the generated content and a `mailto:` link.
+6. The student's own email application opens with the HOD address, subject, and body filled in. The app itself does not send the email.
 
-* Name
-* Roll Number
-* Course
-* Semester
-* Email
+Supported categories are Faculty, Infrastructure, Examination, Fees, Library, Computer Lab, Hostel, and Other.
 
-The information is stored in a SQLite database and is associated with the submitted complaint.
+### Anonymous rant and confession wall
 
-### 2. Complaint Submission
+The `/rantventkaro` page accepts a rant or confession without name, roll number, email, or course information. Posts are saved only with their text, type, and creation time, then shown on `/rants`.
 
-Students can submit complaints related to different college issues, such as:
-
-* Faculty
-* Infrastructure
-* Examination
-* Fees
-* Library
-* Computer Lab
-* Hostel
-* Other college-related issues
-
-Students can provide a subject and describe their problem in their own words.
-
-### 3. AI-Powered Complaint Generation
-
-The system uses an LLM to analyze the student's complaint.
-
-The AI generates:
-
-* A professional subject
-* Suggested priority
-* A professionally written complaint email
-
-The AI does not replace the student's original complaint. It converts the student's description into a clearer and more professional format.
-
-### 4. Priority Detection
-
-The AI suggests a complaint priority:
-
-* Low
-* Medium
-* High
-
-The priority is only a suggestion and the student can review the generated complaint before sending it.
-
-### 5. Send Complaint to HOD
-
-After reviewing the generated complaint, the student can click the "Send to HOD" button.
-
-The application opens the student's email client with:
-
-* HOD email address
-* Generated subject
-* Generated complaint body
-
-already filled in.
-
-The student can review the email and manually send it.
-
-The application does not require Gmail API or Google OAuth.
-
-### 6. Complaint Storage
-
-Complaint information is stored in a local SQLite database.
-
-Stored information includes:
-
-* Student information
-* Complaint category
-* Complaint subject
-* Complaint description
-* AI-generated priority
-* AI-generated email
-* Submission date and time
-
-### 7. Anonymous Rant & Vent
-
-The project also contains a hidden anonymous page available at:
-
-`/rantventkaro`
-
-This page allows students to express their feelings, frustrations, opinions, or experiences related to college.
-
-No student information is attached to these posts.
-
-The feature is intentionally separated from the formal complaint system.
-
-Example:
-
-> Why do assignments always arrive one day before the deadline?
-
-Rants are stored without name, roll number, or email.
-
-## Project Workflow
-
-### Formal Complaint
+## How it works
 
 ```text
-Student
-   |
-   v
-Student Information
-   |
-   v
-Complaint Form
-   |
-   v
-FastAPI Backend
-   |
-   +-------> SQLite Database
-   |
-   v
-LLM API
-   |
-   v
-Professional Complaint
-   |
-   v
-Student Reviews Complaint
-   |
-   v
-Email Client
-   |
-   v
-HOD
+Browser
+  |
+  | GET / POST
+  v
+FastAPI routes in app.py
+  |
+  +--> Jinja2 templates and static CSS/JavaScript
+  |
+  +--> Validation and business logic
+  |
+  +--> Hugging Face API (ai.py)
+  |       |
+  |       +--> subject, priority, email body
+  |
+  +--> SQLAlchemy database layer (database.py)
+          |
+          +--> students
+          +--> complaints
+          +--> rants
+```
+
+## Project workflow
+
+### Complaint submission
+
+```text
+Student opens /complaint
+  -> server validates all fields
+  -> AI receives the issue and student context
+  -> AI returns JSON: subject, priority, body
+  -> student record is created or updated by roll number
+  -> complaint record is saved
+  -> browser redirects to /result?id=<complaint-id>
+  -> result page builds a mailto URL for the HOD
+```
+
+If the AI token is missing or invalid, or the model/API request fails, the form remains available and returns a safe HTTP 503 error. No complaint record is saved when AI generation fails.
+
+### Rant submission
+
+```text
+Student opens /rantventkaro
+  -> enters 5 to 1000 characters
+  -> selects rant or confession
+  -> server validates the text and type
+  -> record is saved in the rants table
+  -> browser redirects back with a success status
+```
 
 ## Technology Stack
 
@@ -158,7 +95,7 @@ HOD
 
 ### Artificial Intelligence
 
-* LLM API
+* Hugging Face API
 * AI is used for complaint analysis and professional email generation.
 
 ### Environment Configuration
@@ -168,139 +105,130 @@ HOD
 ## Project Structure
 
 ```text
-college-complaint-system/
-│
-├── app.py
-├── database.py
-├── models.py
-├── ai.py
-├── requirements.txt
+campus-care/
+├── app.py                  # FastAPI routes and request handling
+├── ai.py                   # Hugging Face complaint-generation integration
+├── database.py             # SQLAlchemy engine, sessions, and schema setup
+├── database_queries.py     # Read-only database inspection CLI
+├── mailer.py               # mailto URL and email-body helpers
+├── models.py               # Student, Complaint, and Rant SQLAlchemy models
+├── requirements.txt        # Python dependencies
 ├── README.md
-├── .env
-├── database.db
-│
-├── templates/
-│   ├── index.html
-│   ├── complaint.html
-│   ├── result.html
-│   └── rant.html
-│
-└── static/
-    ├── style.css
-    └── script.js
+├── .env                    # Local secrets; not committed
+├── database.db             # Local SQLite database
+├── public/
+│   └── static/
+│       ├── css/style.css
+│       └── js/script.js
+└── templates/
+    ├── base.html
+    ├── index.html
+    ├── complaint.html
+    ├── result.html
+    ├── rant.html
+    └── rants.html
 ```
 
 ## Database Structure
 
-### Students Table
+### students
 
-```text
-students
-----------------
-id
-name
-roll_number
-course
-semester
-email
+| Column | Type | Notes |
+|---|---|---|
+| id | Integer | Primary key |
+| name | String | Required |
+| roll_number | String | Unique, indexed |
+| course | String | Required |
+| semester | Integer | Required |
+| email | String | Required |
+
+### complaints
+
+| Column | Type | Notes |
+|---|---|---|
+| id | Integer | Primary key |
+| student_id | Integer | Foreign key to `students.id` |
+| category | String | Complaint category |
+| subject | String | Student-written subject |
+| description | Text | Student-written description |
+| ai_subject | String | AI-generated subject |
+| priority | String | Low, Medium, or High |
+| ai_email | Text | Generated email with student signature |
+| created_at | DateTime | Submission time |
+
+### rants
+
+| Column | Type | Notes |
+|---|---|---|
+| id | Integer | Primary key |
+| content | Text | Rant or confession text |
+| kind | String | `rant` or `confession` |
+| created_at | DateTime | Submission time |
+
+The `rants` table intentionally has no foreign key or student-identifying fields.
+
+## Inspecting Database Data
+
+Use `database_queries.py` to inspect the project database. It does not create test data or test files.
+
+```bash
+python database_queries.py --counts
+python database_queries.py --students
+python database_queries.py --complaints
+python database_queries.py --rants
+python database_queries.py --limit 20
 ```
-
-### Complaints Table
-
-```text
-complaints
-----------------
-id
-student_id
-category
-subject
-description
-priority
-ai_email
-created_at
-```
-
-### Rants Table
-
-```text
-rants
-----------------
-id
-content
-created_at
-```
-
-The Rants table does not contain student information.
 
 ## Installation
 
-Clone or download the project.
-
-Create a virtual environment:
-
 ```bash
 python -m venv venv
-```
-
-Activate it on Windows:
-
-```bash
-venv\Scripts\activate
-```
-
-Activate it on Linux/macOS:
-
-```bash
 source venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
-Install the dependencies:
+On Windows PowerShell:
 
-```bash
-pip install -r requirements.txt
+```powershell
+python -m venv venv
+venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
 ## Environment Variables
 
-Create a `.env` file in the project root.
-
-Example:
+Create or update `.env` in the project root:
 
 ```env
-OPENAI_API_KEY=your_api_key_here
+HF_TOKEN=your_hugging_face_token
+HF_MODEL=meta-llama/Llama-3.1-8B-Instruct
 HOD_EMAIL=hod@example.com
+DATABASE_URL=
 ```
 
-Do not commit `.env` to GitHub.
+`DATABASE_URL` values:
 
-Add it to `.gitignore`:
+* Leave it empty for local development. The application uses `database.db` in the project folder.
+* Set a SQLite URL explicitly for a specific local file: `sqlite:////absolute/path/to/database.db`.
+* Set a PostgreSQL URL for hosted or shared storage. `postgres://` and `postgresql://` URLs are normalized automatically to SQLAlchemy's psycopg2 format.
+* On Vercel, an empty `DATABASE_URL` temporarily uses `/tmp/database.db`; use a persistent Postgres database for real data.
 
-```text
-.env
-venv/
-__pycache__/
-database.db
-```
+Never commit `.env` or a real API token.
 
 ## Running the Application
 
-Start the FastAPI server:
+From the project root:
 
 ```bash
 uvicorn app:app --reload
 ```
 
-Open the application in the browser:
+Open:
 
-```text
-http://127.0.0.1:8000
-```
-
-The anonymous Rant & Vent page is available at:
-
-```text
-http://127.0.0.1:8000/rantventkaro
-```
+* Application: `http://127.0.0.1:8000`
+* Complaint form: `http://127.0.0.1:8000/complaint`
+* Anonymous page: `http://127.0.0.1:8000/rantventkaro`
+* Rant wall: `http://127.0.0.1:8000/rants`
 
 ## Main API Routes
 

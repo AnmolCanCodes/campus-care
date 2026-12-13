@@ -89,11 +89,13 @@ def generate_complaint(
         raise AIError("We couldn't reach the AI service. Check your connection and try again.") from exc
 
     if resp.status_code in (401, 403):
-        raise AIError("The AI service rejected the token. Check HF_TOKEN and its permissions.")
+        raise AIError("The Hugging Face token is invalid or lacks permission. Update HF_TOKEN in the .env file.")
     if resp.status_code == 429:
-        raise AIError("The AI service is busy or the free quota is used up. Try again later.")
+        raise AIError("The AI service is busy or its free quota is used up. Try again later or add Hugging Face credits.")
+    if resp.status_code == 402:
+        raise AIError("Hugging Face reports that the account needs prepaid credits or an Inference Providers subscription.")
     if resp.status_code in (400, 404):
-        raise AIError(f"The model \"{model}\" isn't available. Set a different HF_MODEL in the settings.")
+        raise AIError(f"The model \"{model}\" isn't available. Set HF_MODEL to a supported chat model in the .env file.")
     if resp.status_code >= 400:
         raise AIError("The AI service returned an error. Please try again.")
 
