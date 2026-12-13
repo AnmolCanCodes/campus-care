@@ -2,7 +2,7 @@
 
 Campus Care is a FastAPI web application for college students to submit structured complaints and optionally post anonymous rants or confessions.
 
-It combines a local SQLAlchemy database, a Jinja2 frontend, and Hugging Face chat-completion models to turn a student's informal description into a reviewable formal complaint email.
+It combines a local SQLAlchemy database, a Jinja2 frontend, and Google Gemini models from Google AI Studio to turn a student's informal description into a reviewable formal complaint email.
 
 ## What the project does
 
@@ -10,7 +10,7 @@ It combines a local SQLAlchemy database, a Jinja2 frontend, and Hugging Face cha
 
 1. A student enters their name, roll number, course, semester, email, category, subject, and issue description.
 2. The server validates the form.
-3. The Hugging Face API generates a professional subject, priority, and email body.
+3. The Google AI Studio Gemini API generates a professional subject, priority, and email body.
 4. The complaint and student details are stored in SQLite or PostgreSQL.
 5. A result page shows the generated content and a `mailto:` link.
 6. The student's own email application opens with the HOD address, subject, and body filled in. The app itself does not send the email.
@@ -34,7 +34,7 @@ FastAPI routes in app.py
   |
   +--> Validation and business logic
   |
-  +--> Hugging Face API (ai.py)
+  +--> Google Gemini API through Google AI Studio (ai.py)
   |       |
   |       +--> subject, priority, email body
   |
@@ -95,7 +95,7 @@ Student opens /rantventkaro
 
 ### Artificial Intelligence
 
-* Hugging Face API
+* Google AI Studio (Gemini)
 * AI is used for complaint analysis and professional email generation.
 
 ### Environment Configuration
@@ -107,7 +107,7 @@ Student opens /rantventkaro
 ```text
 campus-care/
 ├── app.py                  # FastAPI routes and request handling
-├── ai.py                   # Hugging Face complaint-generation integration
+├── ai.py                   # Google AI Studio/Gemini complaint-generation integration
 ├── database.py             # SQLAlchemy engine, sessions, and schema setup
 ├── database_queries.py     # Read-only database inspection CLI
 ├── mailer.py               # mailto URL and email-body helpers
@@ -200,8 +200,8 @@ python -m pip install -r requirements.txt
 Create or update `.env` in the project root:
 
 ```env
-HF_TOKEN=your_hugging_face_token
-HF_MODEL=meta-llama/Llama-3.1-8B-Instruct
+GOOGLE_AI_STUDIO=your_google_ai_studio_api_key
+GOOGLE_AI_MODEL=gemini-3.5-flash-lite
 HOD_EMAIL=hod@example.com
 DATABASE_URL=
 ```

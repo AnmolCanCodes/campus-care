@@ -10,7 +10,7 @@ class AIError(Exception):
     """Raised with a message that is safe to show to the student."""
 
 
-HF_URL = "https://router.huggingface.co/v1/chat/completions"
+GOOGLE_AI_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 
 SYSTEM_PROMPT = """You help college students turn informal complaints into clear, formal emails \
 addressed to the Head of Department (HOD).
@@ -57,10 +57,16 @@ def generate_complaint(
     *, name: str, roll_number: str, course: str, semester: int,
     category: str, subject: str, description: str,
 ) -> Dict[str, str]:
-    token = (os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_API_KEY") or "").strip()
+    token = (
+        os.getenv("GOOGLE_AI_STUDIO")
+        or os.getenv("GOOGLE_API_KEY")
+        or ""
+    ).strip()
     if not token or token.startswith("your_"):
-        raise AIError("The AI service is not set up yet. Add your HF_TOKEN to the .env file.")
-    model = os.getenv("HF_MODEL", "meta-llama/Llama-3.1-8B-Instruct").strip()
+        raise AIError("Google AI Studio is not set up yet. Add GOOGLE_AI_STUDIO to the .env file.")
+
+    model = os.getenv("GOOGLE_AI_MODEL", "gemini-2.5-flash").strip()
+    model = model.strip().replace(" ", "-").lower()
 
     user_message = (
         f"Student: {name}, {course}, semester {semester}\n"
@@ -68,48 +74,51 @@ def generate_complaint(
         f"Student's own subject: {subject}\n"
         f"Student's description:\n{description}"
     )
+
     payload = {
-        "model": model,
-        "temperature": 0.3,
-        "max_tokens": 1200,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_message},
-        ],
+        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "contents": [{"role": "user", "parts": [{"text": user_message}]}],
+        "generationConfig": {
+            "temperature": 0.3,
+            "maxOutputTokens": 1200,
+            "responseMimeType": "application/json",
+        },
     }
 
+    url = f"{GOOGLE_AI_URL}/{model}:generateContent"
     try:
         resp = httpx.post(
-            HF_URL, json=payload, headers={"Authorization": f"Bearer {token}"},
+            url,
+            params={"key": token},
+            json=payload,
             timeout=httpx.Timeout(28.0, connect=8.0),
         )
     except httpx.TimeoutException as exc:
-        raise AIError("The AI service took too long to answer. Please try again.") from exc
+        raise AIError("Google AI Studio took too long to answer. Please try again.") from exc
     except httpx.HTTPError as exc:
-        raise AIError("We couldn't reach the AI service. Check your connection and try again.") from exc
+        raise AIError("We couldn't reach Google AI Studio. Check your connection and try again.") from exc
 
     if resp.status_code in (401, 403):
-        raise AIError("The Hugging Face token is invalid or lacks permission. Update HF_TOKEN in the .env file.")
+        raise AIError("Google AI Studio rejected the API key or denied access to the Generative Language API. Check GOOGLE_AI_STUDIO and enable the API in Google Cloud.")
     if resp.status_code == 429:
-        raise AIError("The AI service is busy or its free quota is used up. Try again later or add Hugging Face credits.")
-    if resp.status_code == 402:
-        raise AIError("Hugging Face reports that the account needs prepaid credits or an Inference Providers subscription.")
+        raise AIError("Google AI Studio quota has been reached. Wait or check the API quota and billing status.")
     if resp.status_code in (400, 404):
-        raise AIError(f"The model \"{model}\" isn't available. Set HF_MODEL to a supported chat model in the .env file.")
+        raise AIError(f"The Gemini model \"{model}\" isn't available. Set GOOGLE_AI_MODEL to a supported model in the .env file.")
     if resp.status_code >= 400:
-        raise AIError("The AI service returned an error. Please try again.")
+        raise AIError("Google AI Studio returned an error. Please try again.")
 
     try:
-        content = resp.json()["choices"][0]["message"]["content"] or ""
+        candidates = resp.json().get("candidates", [])
+        content = candidates[0]["content"]["parts"][0]["text"]
         data = _parse_json(content)
         ai_subject = str(data["subject"]).strip()
         body = _strip_signoff(str(data["body"]))
         priority = str(data["priority"]).strip().capitalize()
     except (ValueError, KeyError, TypeError, IndexError) as exc:
-        raise AIError("The AI reply was incomplete. Please try again.") from exc
+        raise AIError("The Gemini reply was incomplete. Please try again.") from exc
 
     if not ai_subject or not body:
-        raise AIError("The AI reply was incomplete. Please try again.")
+        raise AIError("The Gemini reply was incomplete. Please try again.")
     if priority not in ("Low", "Medium", "High"):
         priority = "Medium"
 
